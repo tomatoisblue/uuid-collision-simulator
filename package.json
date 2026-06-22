@@ -1,0 +1,12 @@
+{
+  "name": "uuid-collision-simulator",
+  "version": "1.0.0",
+  "description": "UUID衝突シミュレーター - 貧弱なエントロピー源による衝突を可視化",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

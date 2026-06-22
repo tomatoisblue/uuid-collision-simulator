@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UUID衝突シミュレーター</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #0f1117;
+  color: #e1e4e8;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+.container { max-width: 960px; width: 100%; }
+h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+.subtitle { color: #8b949e; font-size: .85rem; margin-bottom: 1.5rem; }
+
+.patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.patterns label {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .6rem .75rem; border: 1px solid #30363d; border-radius: 6px;
+  cursor: pointer; background: #161b22; transition: all .15s;
+}
+.patterns label:hover { border-color: #58a6ff; }
+.patterns input:checked + .label-text { color: #58a6ff; }
+.patterns input:checked ~ .badge { background: #1f6feb; }
+.label-text { font-size: .85rem; font-weight: 500; }
+.badge {
+  font-size: .7rem; padding: .1rem .4rem; border-radius: 3px;
+  background: #21262d; color: #8b949e; margin-left: auto;
+}
+
+.controls { display: flex; gap: .75rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.controls label { font-size: .85rem; color: #8b949e; }
+.controls input[type="number"] {
+  width: 100px; padding: .45rem .5rem; border: 1px solid #30363d;
+  border-radius: 6px; background: #0d1117; color: #e1e4e8; font-size: .9rem;
+}
+.controls input[type="number"]:focus { outline: none; border-color: #58a6ff; }
+.btn {
+  padding: .45rem 1rem; border: 1px solid #30363d; border-radius: 6px;
+  background: #21262d; color: #c9d1d9; cursor: pointer; font-size: .85rem; font-weight: 500;
+  transition: all .15s;
+}
+.btn:hover { background: #30363d; }
+.btn.primary { background: #238636; border-color: #2ea043; color: #fff; }
+.btn.primary:hover { background: #2ea043; }
+.btn:disabled { opacity: .5; pointer-events: none; }
+
+.stats { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.stat {
+  flex: 1; min-width: 140px; padding: .75rem 1rem;
+  border: 1px solid #30363d; border-radius: 6px; background: #161b22;
+}
+.stat-label { font-size: .75rem; color: #8b949e; margin-bottom: .25rem; }
+.stat-value { font-size: 1.25rem; font-weight: 600; }
+.stat-value.collision { color: #f85149; }
+.stat-value.ok { color: #3fb950; }
+
+.section { margin-top: 1.5rem; }
+.section h2 { font-size: 1rem; margin-bottom: .5rem; }
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%; border-collapse: collapse; font-size: .8rem;
+  font-family: 'SF Mono', 'Cascadia Code', monospace;
+}
+th, td { padding: .35rem .5rem; text-align: left; border-bottom: 1px solid #21262d; }
+th { color: #8b949e; font-weight: 500; font-size: .75rem; }
+td { color: #c9d1d9; word-break: break-all; }
+.collision-row td { color: #f85149; }
+
+.hidden { display: none; }
+#status { color: #8b949e; font-size: .85rem; margin-bottom: 1rem; }
+.toggle-btn { color: #58a6ff; cursor: pointer; font-size: .8rem; background: none; border: none; margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>UUID衝突シミュレーター</h1>
+  <p class="subtitle">貧弱なエントロピー源によるUUID生成で衝突を可視化</p>
+
+  <div class="patterns" id="patterns"></div>
+
+  <div class="controls">
+    <label>生成件数:</label>
+    <input type="number" id="count" value="10000" min="1" max="100000" step="1000">
+    <button class="btn primary" id="generateBtn">生成</button>
+    <span id="status"></span>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">総生成数</div><div class="stat-value" id="statTotal">-</div></div>
+      <div class="stat"><div class="stat-label">ユニーク数</div><div class="stat-value" id="statUnique" style="color:#3fb950">-</div></div>
+      <div class="stat"><div class="stat-label">衝突イベント数</div><div class="stat-value collision" id="statCollisions">-</div></div>
+      <div class="stat"><div class="stat-label">衝突率</div><div class="stat-value" id="statRate" style="color:#d2991d">-</div></div>
+      <div class="stat"><div class="stat-label">処理時間</div><div class="stat-value" id="statElapsed">-</div></div>
+    </div>
+
+    <div class="section" id="collisionSection">
+      <h2>衝突詳細</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>UUID</th><th>初回出現 (index)</th><th>衝突 (index)</th></tr></thead>
+          <tbody id="collisionTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section" id="allUuidsSection">
+      <button class="toggle-btn" id="toggleAllBtn">全UUID一覧を表示</button>
+      <div class="table-wrap hidden" id="allUuidsWrap">
+        <table>
+          <thead><tr><th>#</th><th>UUID</th></tr></thead>
+          <tbody id="allUuidsTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const patterns = [
+  { id: 'math-random', label: 'Math.random()', badge: '衝突しやすい', desc: 'Math.random()で各桁を生成' },
+  { id: 'lcg', label: '線形合同法(LCG)', badge: '衝突大', desc: '古典的LCGによる下位ビット周期性' },
+  { id: 'time-only', label: '時刻のみ', badge: '同一msで衝突', desc: 'Date.now()のみをエントロピー源に' },
+  { id: 'counter-time', label: 'カウンタ+時刻', badge: '中程度', desc: 'グローバルカウンタと時刻の組み合わせ' },
+  { id: 'crypto', label: 'crypto.randomUUID()', badge: '本物', desc: '暗号論的乱数によるUUID v4（対照群）' },
+];
+
+const patternsDiv = document.getElementById('patterns');
+patterns.forEach((p, i) => {
+  const label = document.createElement('label');
+  label.innerHTML = `
+    <input type="radio" name="pattern" value="${p.id}" ${i === 0 ? 'checked' : ''}>
+    <span class="label-text">${p.label}</span>
+    <span class="badge">${p.badge}</span>
+  `;
+  label.title = p.desc;
+  patternsDiv.appendChild(label);
+});
+
+const generateBtn = document.getElementById('generateBtn');
+const countInput = document.getElementById('count');
+const statusEl = document.getElementById('status');
+const resultsDiv = document.getElementById('results');
+
+generateBtn.addEventListener('click', async () => {
+  const pattern = document.querySelector('input[name="pattern"]:checked').value;
+  const count = parseInt(countInput.value, 10);
+
+  if (isNaN(count) || count < 1 || count > 100000) {
+    statusEl.textContent = '1〜100000の整数を指定してください';
+    return;
+  }
+
+  generateBtn.disabled = true;
+  statusEl.textContent = '生成中...';
+  resultsDiv.classList.add('hidden');
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pattern, count }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      statusEl.textContent = `エラー: ${err.error}`;
+      return;
+    }
+
+    const data = await res.json();
+    renderResults(data);
+    statusEl.textContent = `${data.total.toLocaleString()}件のUUIDを ${data.elapsedMs}ms で生成`;
+  } catch (e) {
+    statusEl.textContent = `通信エラー: ${e.message}`;
+  } finally {
+    generateBtn.disabled = false;
+  }
+});
+
+function renderResults(data) {
+  resultsDiv.classList.remove('hidden');
+
+  document.getElementById('statTotal').textContent = data.total.toLocaleString();
+  document.getElementById('statUnique').textContent = data.uniqueCount.toLocaleString();
+  document.getElementById('statCollisions').textContent = data.collisionEvents.toLocaleString();
+  document.getElementById('statCollisions').className = `stat-value ${data.collisionEvents > 0 ? 'collision' : 'ok'}`;
+  document.getElementById('statRate').textContent = `${data.collisionRate}%`;
+  document.getElementById('statElapsed').textContent = `${data.elapsedMs}ms`;
+
+  const tbody = document.getElementById('collisionTbody');
+  tbody.innerHTML = '';
+  if (data.collisionDetails.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" style="color:#3fb950">衝突なし - 全UUIDが一意です</td></tr>';
+  } else {
+    data.collisionDetails.forEach(c => {
+      const row = tbody.insertRow();
+      row.className = 'collision-row';
+      row.innerHTML = `<td>${c.uuid}</td><td>${c.firstIndex}</td><td>${c.secondIndex}</td>`;
+    });
+  }
+
+  const allSection = document.getElementById('allUuidsSection');
+  if (data.uuids) {
+    allSection.classList.remove('hidden');
+    const allTbody = document.getElementById('allUuidsTbody');
+    allTbody.innerHTML = '';
+    data.uuids.forEach((u, i) => {
+      const row = allTbody.insertRow();
+      row.innerHTML = `<td>${i}</td><td>${u}</td>`;
+    });
+  } else {
+    allSection.classList.add('hidden');
+  }
+
+  document.getElementById('allUuidsWrap').classList.add('hidden');
+  document.getElementById('toggleAllBtn').textContent = '全UUID一覧を表示';
+}
+
+document.getElementById('toggleAllBtn').addEventListener('click', function() {
+  const wrap = document.getElementById('allUuidsWrap');
+  wrap.classList.toggle('hidden');
+  this.textContent = wrap.classList.contains('hidden') ? '全UUID一覧を表示' : '全UUID一覧を隠す';
+});
+</script>
+</body>
+</html>
