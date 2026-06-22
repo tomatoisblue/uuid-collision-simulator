@@ -72,12 +72,47 @@ function generateCrypto() {
   return crypto.randomUUID();
 }
 
+// --- パターン6: UUID v7 ---
+// RFC 9562: 48bit Unixタイムスタンプ(ms) + 74bit乱数
+function generateUuidV7() {
+  const ms = BigInt(Date.now());
+  const rand = crypto.randomBytes(10);
+
+  const bytes = new Uint8Array(16);
+
+  bytes[0] = Number((ms >> 40n) & 0xFFn);
+  bytes[1] = Number((ms >> 32n) & 0xFFn);
+  bytes[2] = Number((ms >> 24n) & 0xFFn);
+  bytes[3] = Number((ms >> 16n) & 0xFFn);
+  bytes[4] = Number((ms >> 8n) & 0xFFn);
+  bytes[5] = Number(ms & 0xFFn);
+
+  bytes[6] = 0x70 | (rand[0] & 0x0F);
+  bytes[7] = rand[1];
+  bytes[8] = 0x80 | (rand[2] & 0x3F);
+  bytes[9] = rand[3];
+  bytes[10] = rand[4];
+  bytes[11] = rand[5];
+  bytes[12] = rand[6];
+  bytes[13] = rand[7];
+  bytes[14] = rand[8];
+  bytes[15] = rand[9];
+
+  const h = (b) => b.toString(16).padStart(2, '0');
+  return `${h(bytes[0])}${h(bytes[1])}${h(bytes[2])}${h(bytes[3])}-` +
+         `${h(bytes[4])}${h(bytes[5])}-` +
+         `${h(bytes[6])}${h(bytes[7])}-` +
+         `${h(bytes[8])}${h(bytes[9])}-` +
+         `${h(bytes[10])}${h(bytes[11])}${h(bytes[12])}${h(bytes[13])}${h(bytes[14])}${h(bytes[15])}`;
+}
+
 const generators = {
   'math-random': generateMathRandom,
   'lcg': generateLcg,
   'time-only': generateTimeOnly,
   'counter-time': generateCounterTime,
   'crypto': generateCrypto,
+  'uuidv7': generateUuidV7,
 };
 
 function generate(pattern, count) {
@@ -109,7 +144,8 @@ function generate(pattern, count) {
     collisionEvents: collisionDetails.length,
     collisionRate: count > 0 ? Math.round((collisionDetails.length / count) * 10000) / 100 : 0,
     elapsedMs: elapsed,
-    collisionDetails,
+    collisionDetails: collisionDetails.slice(0, 200),
+    collisionDetailsTruncated: collisionDetails.length > 200,
     uuids: count <= 1000 ? uuids : undefined,
   };
 }

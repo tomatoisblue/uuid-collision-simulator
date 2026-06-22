@@ -87,7 +87,7 @@ td { color: #c9d1d9; word-break: break-all; }
 
   <div class="controls">
     <label>生成件数:</label>
-    <input type="number" id="count" value="10000" min="1" max="100000" step="1000">
+    <input type="number" id="count" value="10000" min="1" max="1000000" step="1000">
     <button class="btn primary" id="generateBtn">生成</button>
     <span id="status"></span>
   </div>
@@ -129,7 +129,8 @@ const patterns = [
   { id: 'lcg', label: '線形合同法(LCG)', badge: '衝突大', desc: '古典的LCGによる下位ビット周期性' },
   { id: 'time-only', label: '時刻のみ', badge: '同一msで衝突', desc: 'Date.now()のみをエントロピー源に' },
   { id: 'counter-time', label: 'カウンタ+時刻', badge: '中程度', desc: 'グローバルカウンタと時刻の組み合わせ' },
-  { id: 'crypto', label: 'crypto.randomUUID()', badge: '本物', desc: '暗号論的乱数によるUUID v4（対照群）' },
+  { id: 'crypto', label: 'crypto.randomUUID()', badge: '本物(v4)', desc: '暗号論的乱数によるUUID v4（対照群）' },
+  { id: 'uuidv7', label: 'UUID v7（本物）', badge: '本物(v7)', desc: 'RFC 9562 UUID v7（タイムスタンプ+乱数74bit）' },
 ];
 
 const patternsDiv = document.getElementById('patterns');
@@ -153,8 +154,8 @@ generateBtn.addEventListener('click', async () => {
   const pattern = document.querySelector('input[name="pattern"]:checked').value;
   const count = parseInt(countInput.value, 10);
 
-  if (isNaN(count) || count < 1 || count > 100000) {
-    statusEl.textContent = '1〜100000の整数を指定してください';
+  if (isNaN(count) || count < 1 || count > 1000000) {
+    statusEl.textContent = '1〜1,000,000の整数を指定してください';
     return;
   }
 
@@ -200,6 +201,10 @@ function renderResults(data) {
   if (data.collisionDetails.length === 0) {
     tbody.innerHTML = '<tr><td colspan="3" style="color:#3fb950">衝突なし - 全UUIDが一意です</td></tr>';
   } else {
+    if (data.collisionDetailsTruncated) {
+      const row = tbody.insertRow();
+      row.innerHTML = `<td colspan="3" style="color:#d2991d">※ 表示上限200件を超えたため先頭200件のみ表示（全衝突イベント数: ${data.collisionEvents.toLocaleString()}）</td>`;
+    }
     data.collisionDetails.forEach(c => {
       const row = tbody.insertRow();
       row.className = 'collision-row';
