@@ -37,12 +37,10 @@ function lcg12() {
 }
 
 function generateLcg() {
-  const v = new Array(10);
-  for (let i = 0; i < 10; i++) {
-    v[i] = lcg12();
-  }
+  const v = [];
+  for (let i = 0; i < 8; i++) v.push(lcg12());
   const h4 = (i) => v[i].toString(16).padStart(4, '0');
-  const h3 = (i) => (v[i] & 0xfff).toString(16).padStart(3, '0');
+  const h3 = (i) => v[i].toString(16).padStart(3, '0');
   return `${h4(0)}${h4(1)}-${h4(2)}-4${h3(3)}-8${h3(4)}-${h4(5)}${h4(6)}${h4(7)}`;
 }
 

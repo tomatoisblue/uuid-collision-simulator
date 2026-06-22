@@ -132,7 +132,7 @@ const patterns = [
   { id: 'math-random', label: 'Math.random()', badge: '衝突しやすい', desc: 'Math.random()で各桁を生成' },
   { id: 'lcg', label: '線形合同法(LCG)', badge: '衝突大', desc: '古典的LCGによる下位ビット周期性' },
   { id: 'time-only', label: '時刻のみ', badge: '同一msで衝突', desc: 'Date.now()のみをエントロピー源に' },
-  { id: 'counter-time', label: 'カウンタ+時刻', badge: '中程度', desc: 'グローバルカウンタと時刻の組み合わせ' },
+  { id: 'counter-time', label: 'カウンタのみ', badge: 'ラップ衝突', desc: '10ビットカウンタ（周期1024）でラップアラウンド' },
   { id: 'crypto', label: 'crypto.randomUUID()', badge: '本物(v4)', desc: '暗号論的乱数によるUUID v4（対照群）' },
   { id: 'uuidv7', label: 'UUID v7（本物）', badge: '本物(v7)', desc: 'RFC 9562 UUID v7（タイムスタンプ+乱数74bit）' },
 ];
