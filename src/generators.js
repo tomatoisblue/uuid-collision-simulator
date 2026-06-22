@@ -1,5 +1,8 @@
 const crypto = require('crypto');
 
+// 16進数2桁のルックアップテーブル
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
 let globalCounter = 0;
 
 // --- パターン1: Math.random() — 限られたプールからランダム選択 ---
@@ -66,36 +69,19 @@ function generateCrypto() {
 }
 
 // --- パターン6: UUID v7 ---
+// crypto.randomUUID()をベースに先頭をタイムスタンプに差し替え
 function generateUuidV7() {
-  const ms = BigInt(Date.now());
-  const rand = crypto.randomBytes(10);
+  const base = crypto.randomUUID();
+  const ms = Date.now();
+  const hi = (ms / 0x100000000) >>> 0;
+  const lo = ms >>> 0;
 
-  const bytes = new Uint8Array(16);
+  // 先頭12桁を48bitタイムスタンプで上書き
+  const ts = HEX[(hi >>> 8) & 0xFF] + HEX[hi & 0xFF] +
+             HEX[(lo >>> 24) & 0xFF] + HEX[(lo >>> 16) & 0xFF] +
+             HEX[(lo >>> 8) & 0xFF] + HEX[lo & 0xFF];
 
-  bytes[0] = Number((ms >> 40n) & 0xFFn);
-  bytes[1] = Number((ms >> 32n) & 0xFFn);
-  bytes[2] = Number((ms >> 24n) & 0xFFn);
-  bytes[3] = Number((ms >> 16n) & 0xFFn);
-  bytes[4] = Number((ms >> 8n) & 0xFFn);
-  bytes[5] = Number(ms & 0xFFn);
-
-  bytes[6] = 0x70 | (rand[0] & 0x0F);
-  bytes[7] = rand[1];
-  bytes[8] = 0x80 | (rand[2] & 0x3F);
-  bytes[9] = rand[3];
-  bytes[10] = rand[4];
-  bytes[11] = rand[5];
-  bytes[12] = rand[6];
-  bytes[13] = rand[7];
-  bytes[14] = rand[8];
-  bytes[15] = rand[9];
-
-  const h = (b) => b.toString(16).padStart(2, '0');
-  return `${h(bytes[0])}${h(bytes[1])}${h(bytes[2])}${h(bytes[3])}-` +
-         `${h(bytes[4])}${h(bytes[5])}-` +
-         `${h(bytes[6])}${h(bytes[7])}-` +
-         `${h(bytes[8])}${h(bytes[9])}-` +
-         `${h(bytes[10])}${h(bytes[11])}${h(bytes[12])}${h(bytes[13])}${h(bytes[14])}${h(bytes[15])}`;
+  return ts.slice(0, 8) + '-' + ts.slice(8) + '-7' + base.slice(15);
 }
 
 const generators = {
