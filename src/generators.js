@@ -15,7 +15,7 @@ function buildPool() {
   for (let i = 0; i < POOL_SIZE; i++) {
     const f = (w) => {
       const v = (Math.random() * 0x10000) | 0;
-      return v.toString(16).padStart(w, '0');
+      return (v & ((1 << (4 * w)) - 1)).toString(16).padStart(w, '0');
     };
     mathRandomPool.push(
       `${f(4)}${f(4)}-${f(4)}-4${f(3)}-${[8, 9, 'a', 'b'][(Math.random() * 4) | 0]}${f(3)}-${f(4)}${f(4)}${f(4)}`
