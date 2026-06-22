@@ -16,9 +16,13 @@ app.post('/api/generate', (req, res) => {
   }
 
   const numCount = parseInt(count, 10);
-  if (isNaN(numCount) || numCount < 1 || numCount > 1000000) {
-    return res.status(400).json({ error: 'count は 1〜1000000 の整数で指定してください' });
+  if (isNaN(numCount) || numCount < 1 || numCount > 100_000_000) {
+    return res.status(400).json({ error: 'count は 1〜1億 の整数で指定してください' });
   }
+
+  // 大規模生成用にタイムアウトを延長
+  req.setTimeout(600_000);
+  res.setTimeout(600_000);
 
   try {
     const result = generate(pattern, numCount);

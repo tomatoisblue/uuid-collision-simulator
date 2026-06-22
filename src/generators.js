@@ -1,11 +1,8 @@
 const crypto = require('crypto');
 
-// グローバルカウンタ
 let globalCounter = 0;
 
 // --- パターン1: Math.random() — 限られたプールからランダム選択 ---
-// あらかじめ4096個のUUIDを生成し、Math.random()でその中からランダムに選ぶ
-// → 有効なUUID空間は4096個のみ → 1万件生成すれば大半が衝突する
 let mathRandomPool = null;
 const POOL_SIZE = 4096;
 
@@ -29,8 +26,6 @@ function generateMathRandom() {
 }
 
 // --- パターン2: LCG 12bit（線形合同法・極小状態） ---
-// 12ビットの線形合同法。周期は最大4096。
-// パラメータ: a=5, c=1, m=4096 → 最大周期だが12bitしかない
 let lcgState = (Date.now() & 0xfff);
 
 function lcg12() {
@@ -38,7 +33,6 @@ function lcg12() {
   return lcgState;
 }
 
-// LCGの出力をUUIDの各フィールドに分配
 function generateLcg() {
   const v = new Array(10);
   for (let i = 0; i < 10; i++) {
@@ -58,7 +52,6 @@ function generateTimeOnly() {
 }
 
 // --- パターン4: 単純カウンタ（10bitラップアラウンド） ---
-// 10ビットカウンタ（周期1024）でUUIDを生成。1万件では各値が約10回出現する
 function generateCounterTime() {
   globalCounter++;
   const c = globalCounter & 0x3ff;
@@ -73,7 +66,6 @@ function generateCrypto() {
 }
 
 // --- パターン6: UUID v7 ---
-// RFC 9562: 48bit Unixタイムスタンプ(ms) + 74bit乱数
 function generateUuidV7() {
   const ms = BigInt(Date.now());
   const rand = crypto.randomBytes(10);
@@ -121,32 +113,41 @@ function generate(pattern, count) {
     throw new Error(`不明なパターン: ${pattern}`);
   }
 
+  // crypto系は大規模時に衝突検出をスキップ（衝突しないため）
+  const skipTracking = (pattern === 'crypto' || pattern === 'uuidv7') && count > 500000;
+
   const start = performance.now();
-  const uuids = new Array(count);
-  const seen = new Map();
+  const uuids = count <= 1000 ? new Array(count) : undefined;
+  const seen = skipTracking ? null : new Map();
   const collisionDetails = [];
+  const MAX_DETAILS = 200;
 
   for (let i = 0; i < count; i++) {
     const uuid = gen();
-    uuids[i] = uuid;
-    const prev = seen.get(uuid);
-    if (prev !== undefined) {
-      collisionDetails.push({ uuid, firstIndex: prev, secondIndex: i });
-    } else {
-      seen.set(uuid, i);
+    if (uuids) uuids[i] = uuid;
+    if (seen) {
+      const prev = seen.get(uuid);
+      if (prev !== undefined) {
+        if (collisionDetails.length < MAX_DETAILS) {
+          collisionDetails.push({ uuid, firstIndex: prev, secondIndex: i });
+        }
+      } else {
+        seen.set(uuid, i);
+      }
     }
   }
   const elapsed = Math.round((performance.now() - start) * 100) / 100;
 
   return {
     total: count,
-    uniqueCount: seen.size,
-    collisionEvents: collisionDetails.length,
-    collisionRate: count > 0 ? Math.round((collisionDetails.length / count) * 10000) / 100 : 0,
+    uniqueCount: skipTracking ? count : seen.size,
+    collisionEvents: skipTracking ? 0 : (seen ? count - seen.size : 0),
+    collisionRate: skipTracking ? 0 : (count > 0 ? Math.round(((seen ? count - seen.size : 0) / count) * 10000) / 100 : 0),
     elapsedMs: elapsed,
-    collisionDetails: collisionDetails.slice(0, 200),
-    collisionDetailsTruncated: collisionDetails.length > 200,
-    uuids: count <= 1000 ? uuids : undefined,
+    collisionDetails: collisionDetails.slice(0, MAX_DETAILS),
+    collisionDetailsTruncated: skipTracking ? false : (seen ? count - seen.size : 0) > MAX_DETAILS,
+    uuids,
+    skipped: skipTracking,
   };
 }
 

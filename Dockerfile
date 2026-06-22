@@ -9,4 +9,4 @@ COPY src/ ./src/
 
 EXPOSE 3000
 
-CMD ["node", "src/server.js"]
+CMD ["node", "--max-old-space-size=8192", "src/server.js"]

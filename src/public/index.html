@@ -87,7 +87,11 @@ td { color: #c9d1d9; word-break: break-all; }
 
   <div class="controls">
     <label>生成件数:</label>
-    <input type="number" id="count" value="10000" min="1" max="1000000" step="1000">
+    <input type="number" id="count" value="10000" min="1" max="100000000" step="1000">
+    <button class="btn preset" data-n="100000">10万</button>
+    <button class="btn preset" data-n="1000000">100万</button>
+    <button class="btn preset" data-n="10000000">1000万</button>
+    <button class="btn preset" data-n="100000000">1億</button>
     <button class="btn primary" id="generateBtn">生成</button>
     <span id="status"></span>
   </div>
@@ -150,17 +154,28 @@ const countInput = document.getElementById('count');
 const statusEl = document.getElementById('status');
 const resultsDiv = document.getElementById('results');
 
+// プリセットボタン
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = parseInt(btn.dataset.n, 10);
+    countInput.value = n;
+    document.querySelectorAll('.preset').forEach(b => b.classList.remove('primary'));
+    btn.classList.add('primary');
+  });
+});
+
 generateBtn.addEventListener('click', async () => {
   const pattern = document.querySelector('input[name="pattern"]:checked').value;
   const count = parseInt(countInput.value, 10);
 
-  if (isNaN(count) || count < 1 || count > 1000000) {
-    statusEl.textContent = '1〜1,000,000の整数を指定してください';
+  if (isNaN(count) || count < 1 || count > 100_000_000) {
+    statusEl.textContent = '1〜1億の整数を指定してください';
     return;
   }
 
   generateBtn.disabled = true;
-  statusEl.textContent = '生成中...';
+  document.querySelectorAll('.preset').forEach(b => b.disabled = true);
+  statusEl.textContent = count >= 10000000 ? '大規模生成中...（数分かかります）' : '生成中...';
   resultsDiv.classList.add('hidden');
 
   try {
@@ -178,11 +193,13 @@ generateBtn.addEventListener('click', async () => {
 
     const data = await res.json();
     renderResults(data);
-    statusEl.textContent = `${data.total.toLocaleString()}件のUUIDを ${data.elapsedMs}ms で生成`;
+    const skipped = data.skipped ? '（衝突検出スキップ）' : '';
+    statusEl.textContent = `${data.total.toLocaleString()}件のUUIDを ${(data.elapsedMs / 1000).toFixed(1)}s で生成 ${skipped}`;
   } catch (e) {
     statusEl.textContent = `通信エラー: ${e.message}`;
   } finally {
     generateBtn.disabled = false;
+    document.querySelectorAll('.preset').forEach(b => b.disabled = false);
   }
 });
 
@@ -199,7 +216,11 @@ function renderResults(data) {
   const tbody = document.getElementById('collisionTbody');
   tbody.innerHTML = '';
   if (data.collisionDetails.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="3" style="color:#3fb950">衝突なし - 全UUIDが一意です</td></tr>';
+    if (data.skipped) {
+      tbody.innerHTML = '<tr><td colspan="3" style="color:#8b949e">衝突検出スキップ — 50万件以上の暗号論的UUIDでは衝突は事実上発生しないため</td></tr>';
+    } else {
+      tbody.innerHTML = '<tr><td colspan="3" style="color:#3fb950">衝突なし - 全UUIDが一意です</td></tr>';
+    }
   } else {
     if (data.collisionDetailsTruncated) {
       const row = tbody.insertRow();
